@@ -155,6 +155,8 @@
   body.nothumbs main{display:none}
   body.nothumbs [data-only="spotlight"]{display:none}
   [data-only="magazin"]{display:none}
+  [data-only="two"]{display:none}
+  body[data-mode="strelnice"].twoguests [data-only="two"]{display:block}
   body[data-mode="magazin"] [data-only="magazin"]{display:block}
   [data-only="show"]{display:none}
   [data-only="ytcap"]{display:none}
@@ -219,7 +221,7 @@
   </header>
 
   <fieldset>
-    <legend>Článek <span class="hint" id="ver" style="font-weight:400">v 2026-11-26b</span></legend>
+    <legend>Článek <span class="hint" id="ver" style="font-weight:400">v 2026-12-07b</span></legend>
     <label for="url">Odkaz na článek (klidně zkrácený aktln.cz)</label>
     <input type="url" id="url" placeholder="https://video.aktualne.cz/…">
     <div class="row" style="margin-top:9px"><button id="load">Načíst článek</button></div>
@@ -272,6 +274,11 @@
   <fieldset data-modes="spotlight magazin aktualne">
     <legend>Varianta</legend>
     <input type="hidden" id="rubrika" value="domaci"><input type="hidden" id="vidLen" value="">
+    <div data-modes="aktualne">
+      <label class="check"><input type="checkbox" id="zpShadow" checked> Stín pod textem</label>
+      <label for="zpHi" style="margin-top:6px">Zvýraznění (řádek začínající <b>*</b> nebo <b>@</b>)</label>
+      <select id="zpHi"><option value="white">Bílý pruh, modrý text</option><option value="blue">Modrý pruh, bílý text</option><option value="color">Jen barevný text</option></select>
+    </div>
     <label for="magAlign" data-only="magazin">Zarovnání textů</label>
     <select id="magAlign" data-only="magazin"><option value="right">Doprava (jako ve vzoru)</option><option value="left">Doleva</option></select>
     <label for="magLogo" data-only="magazin">Logo Aktuálně vpravo nahoře (jen web)</label>
@@ -305,6 +312,16 @@
     <p class="hint" id="perexHint" style="margin:4px 0 0"></p>
     <div class="two" data-modes="spotlight strelnice">
       <div style="grid-column:1/-1"><label for="first">Jméno hosta</label><input type="text" id="first" placeholder="Jméno a příjmení"></div>
+    </div>
+    <label class="check" data-modes="strelnice" style="margin-top:10px"><input type="checkbox" id="twoGuests"> Dva hosté (druhý místo Matyáše)</label>
+    <div data-only="two" style="margin-top:6px;padding:10px;border:1px solid rgba(255,255,255,.12);border-radius:8px">
+      <label for="guest2File">Fotka druhého hosta <span class="hint">(vpravo; bez pozadí se vyřízne sama)</span></label>
+      <input type="file" id="guest2File" accept="image/*">
+      <label for="first2" style="margin-top:8px">Jméno druhého hosta</label>
+      <input type="text" id="first2" placeholder="Jméno a příjmení">
+      <label for="role2" style="margin-top:8px">Popisek druhého hosta</label>
+      <textarea id="role2" rows="2" style="min-height:62px" placeholder="funkce — Enterem zalomíš"></textarea>
+      <p class="hint" style="margin:6px 0 0">Platí jen pro tuhle náhledovku – Matyáš v šabloně zůstává. Jmenovka prvního hosta se bere z polí výš.</p>
     </div>
         <label for="author">Autor článku <span class="hint">(z článku; podle něj se doplní tag)</span></label>
     <input type="text" id="author" placeholder="načte se z článku">
@@ -893,7 +910,7 @@ function renderStrelnice(){
 
   // moderátor je pevná součást šablony, vpravo u spodní hrany
   const hs=SR.host;
-  const hostImgUse=STREL_IMG.hostUser||STREL_IMG.host;
+  const hostImgUse=hostImg();
   if(ready(hostImgUse)){
     const sc=Math.min(hs.w/hostImgUse.naturalWidth,hs.h/hostImgUse.naturalHeight);
     const dw=hostImgUse.naturalWidth*sc, dh=hostImgUse.naturalHeight*sc;
@@ -955,6 +972,8 @@ function renderStrelnice(){
 /* Střelnice s hostem: logo se přesune doprostřed, host vlevo, Matyáš vpravo. */
 /* vyříznutá fotka je plátno, ne obrázek — .complete na ní neexistuje */
 function ready(img){ return !!img && (img.getContext ? img.width>0 : (img.complete && img.naturalWidth>0)); }
+function twoOn(){ return S.mode==="strelnice" && $("twoGuests") && $("twoGuests").checked; }
+function hostImg(){ return twoOn() ? (ready(STREL_IMG.guest2)?STREL_IMG.guest2:null) : (STREL_IMG.hostUser||STREL_IMG.host); }
 function drawFig(ctx,img,box,side,tf){
   if(!ready(img)) return;
   const iw=img.naturalWidth||img.width, ih=img.naturalHeight||img.height;
@@ -965,11 +984,11 @@ function drawFig(ctx,img,box,side,tf){
   ctx.drawImage(img,x,y,dw,dh);
 }
 function renderStrelDuo(ctx,W,H){
-  const L=scaleL(SR.duo), hu=STREL_IMG.hostUser||STREL_IMG.host;
+  const L=scaleL(SR.duo), hu=hostImg();
   ctx.save(); ctx.beginPath(); ctx.rect(0,0,L.guest.wall,H); ctx.clip();
   drawFig(ctx,S.img,L.guest,"left",tfFor("sy")); ctx.restore();
   ctx.save(); ctx.beginPath(); ctx.rect(L.host.wall,0,W-L.host.wall,H); ctx.clip();
-  EL(ctx,"sy","host","Matyáš",ctx=>drawFig(ctx,hu,L.host,"right")); ctx.restore();
+  if(hu) EL(ctx,"sy","host",twoOn()?"Druhý host":"Matyáš",ctx=>drawFig(ctx,hu,L.host,"right")); ctx.restore();
   EL(ctx,"sy","word","Logo Střelnice",ctx=>{
   drawImgFit(ctx,STREL_IMG.word,L.word.x,L.word.y,L.word.w,L.word.h);
   });
@@ -995,7 +1014,25 @@ function renderStrelDuo(ctx,W,H){
   }
   });
   // jméno hosta v červeném boxu, pod ním funkce
-  EL(ctx,"sy","name","Jmenovka",ctx=>{
+  const name2=twoOn()?$("first2").value.trim():"";
+  if(name2) EL(ctx,"sy","name","Jmenovky",ctx=>{
+    // dva hosté: dvě červené jmenovky vedle sebe pod titulkem, levá = host vlevo, pravá = host vpravo
+    const people=[[$("first").value.trim(),$("role").value],[name2,$("role2").value]].filter(p=>p[0]);
+    let size=L.box.size; setArch(ctx,700,size,L.box.wdth);
+    const gap=36, ws=()=>people.map(p=>archWidth(ctx,p[0])+L.box.padX*2);
+    let tot=ws().reduce((a,b)=>a+b,0)+gap*(people.length-1);
+    if(tot>700){ size=size*700/tot; setArch(ctx,700,size,L.box.wdth); }
+    const w=ws(); tot=w.reduce((a,b)=>a+b,0)+gap*(people.length-1); let x=L.title.cx-tot/2;
+    people.forEach(([nm,rl],i)=>{ const cx=x+w[i]/2;
+      setArch(ctx,700,size,L.box.wdth);
+      ctx.fillStyle=SR.red; ctx.fillRect(x,L.box.top,w[i],L.box.h);
+      ctx.fillStyle="#fff"; archText(ctx,nm,cx,L.box.top+L.box.capTop+size*0.72);
+      const role=rl.split("\n").map(l=>l.trim()).filter(Boolean);
+      if(role.length){ setArch(ctx,700,L.role.size,L.role.wdth); ctx.fillStyle="#fff";
+        role.forEach((l,j)=>archText(ctx,l.toUpperCase(),cx,L.role.baseline+j*L.role.lead)); }
+      x+=w[i]+gap; });
+  });
+  else EL(ctx,"sy","name","Jmenovka",ctx=>{
   const name=$("first").value.trim();
   let boxCx=640;
   if(name){
@@ -1023,8 +1060,8 @@ function renderStrelReel(){
     L.host={...L.host, w:Math.round(480*1250/1020), h:1250}; }
   ctx.clearRect(0,0,W,H); ctx.fillStyle=SR.bg; ctx.fillRect(0,0,W,H);
 
-  const hu=STREL_IMG.hostUser||STREL_IMG.host;
-  if(ready(hu)){
+  const hu=hostImg();
+  if(hu&&ready(hu)){
     const sc=Math.min(L.host.w/hu.naturalWidth,L.host.h/hu.naturalHeight);
     EL(ctx,"sr","host","Matyáš",ctx=>ctx.drawImage(hu,L.host.right-hu.naturalWidth*sc,L.host.bottom-hu.naturalHeight*sc,
                   hu.naturalWidth*sc,hu.naturalHeight*sc));
@@ -1127,11 +1164,22 @@ function zpDraw(ctx,W,H,L,fmt){
   let y=L.block.top+L.title.size*0.78;
   ctx.textBaseline="alphabetic"; ctx.textAlign="left";
   const title=$("title").value.split("\n").map(l=>l.trim()).filter(Boolean);
-  y=EL(ctx,fmt,"title","Titulek",ctx=>{ let yy=y; ctx.fillStyle=ink; ctx.font=`700 ${L.title.size}px ${ZP.font}`;
-    title.forEach((l,i)=>{ if(i) yy+=L.title.lead; ctx.fillText(l,L.title.x,yy); }); return yy; });
+  // stín pod textem a zvýraznění řádků s * / @ na začátku
+  const shadowOn=$("zpShadow").checked, hiMode=$("zpHi").value, sk=W/1080;
+  const zpLine=(ctx,raw,x,yy,size)=>{ const hi=/^[*@]/.test(raw), t=raw.replace(/^[*@]\s*/,"");
+    ctx.save();
+    if(hi && hiMode!=="color"){ const w=ctx.measureText(t).width, pad=size*0.22;
+      ctx.shadowColor="transparent"; if(shadowOn){ ctx.shadowColor="rgba(0,0,0,.35)"; ctx.shadowBlur=14*sk; ctx.shadowOffsetY=3*sk; }
+      ctx.fillStyle=hiMode==="white"?"#fff":ZP.panel; ctx.fillRect(x-pad,yy-size*0.86,w+pad*2,size*1.08);
+      ctx.shadowColor="transparent"; ctx.fillStyle=hiMode==="white"?ZP.panel:"#fff"; }
+    else { if(shadowOn){ ctx.shadowColor="rgba(0,0,0,.6)"; ctx.shadowBlur=18*sk; ctx.shadowOffsetY=4*sk; }
+      ctx.fillStyle=hi?"#7FC4FF":ink; }
+    ctx.fillText(t,x,yy); ctx.restore(); };
+  y=EL(ctx,fmt,"title","Titulek",ctx=>{ let yy=y; ctx.font=`700 ${L.title.size}px ${ZP.font}`;
+    title.forEach((l,i)=>{ if(i) yy+=L.title.lead+(/^[*@]/.test(l)&&hiMode!=="color"?L.title.size*0.12:0); zpLine(ctx,l,L.title.x,yy,L.title.size); }); return yy; });
   const sub=$("titleAlt").value.split("\n").map(l=>l.trim()).filter(Boolean);
-  if(sub.length){ y=EL(ctx,fmt,"sub","Podtitulek",ctx=>{ let yy=y; ctx.fillStyle=ink; ctx.font=`600 ${L.sub.size}px ${ZP.font}`; yy+=L.gaps.sub+L.sub.size;
-    sub.forEach((l,i)=>{ if(i) yy+=L.sub.lead; ctx.fillText(l,L.title.x,yy); }); return yy; }); }
+  if(sub.length){ y=EL(ctx,fmt,"sub","Podtitulek",ctx=>{ let yy=y; ctx.font=`600 ${L.sub.size}px ${ZP.font}`; yy+=L.gaps.sub+L.sub.size;
+    sub.forEach((l,i)=>{ if(i) yy+=L.sub.lead; zpLine(ctx,l,L.title.x,yy,L.sub.size); }); return yy; }); }
   // logo A vpravo nahoře, na horní hraně mřížky 4:5
   // (logo A ve zpravodajství vyhozeno)
   // barevná linka podél bloku — jen tam, kde panel není v barvě rubriky
@@ -2340,6 +2388,26 @@ $("fixedFile").addEventListener("change",async e=>{
       cutStatus("Vyříznout se nepodařilo, postava je vložená celá — použij Vrátit Matyáše nebo nahraj PNG.","err"); };
     r.readAsDataURL(f);
   }
+});
+
+["zpShadow","zpHi"].forEach(id=>$(id).addEventListener("change",render));
+/* ---------- Střelnice: výjimečně dva hosté ---------- */
+$("twoGuests").addEventListener("change",()=>{ document.body.classList.toggle("twoguests",$("twoGuests").checked); render(); });
+["first2","role2"].forEach(id=>$(id).addEventListener("input",render));
+$("guest2File").addEventListener("change",async e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const url=URL.createObjectURL(f);
+  const img=await new Promise(res=>{ const i=new Image(); i.onload=()=>res(i); i.src=url; });
+  const use=src=>{ const i=new Image(); i.onload=()=>render(); i.src=src; STREL_IMG.guest2=i; };
+  let alpha=false; try{ alpha=hasAlpha(img); }catch(err){}
+  if(alpha){ use(url); cutStatus("Druhý host vložen.","ok"); return; }
+  cutStatus("Vyřezávám druhého hosta…","busy");
+  try{
+    const mod=await import("https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm");
+    const blob=await mod.removeBackground(url,{progress:(k,c,t)=>
+      cutStatus(/fetch/.test(k)?`Stahuju model… ${t?Math.round(100*c/t):0} %`:"Vyřezávám…","busy")});
+    use(URL.createObjectURL(blob)); cutStatus("Druhý host vyříznut.","ok");
+  }catch(err){ use(url); cutStatus("Druhého hosta se nepodařilo vyříznout, je vložený celý – nahraj PNG bez pozadí.","err"); }
 });
 
 /* ---------- gumování přímo v náhledu (drž Shift) ---------- */
