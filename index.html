@@ -221,7 +221,7 @@
   </header>
 
   <fieldset>
-    <legend>Článek <span class="hint" id="ver" style="font-weight:400">v 2026-12-07b</span></legend>
+    <legend>Článek <span class="hint" id="ver" style="font-weight:400">v 2026-12-17b</span></legend>
     <label for="url">Odkaz na článek (klidně zkrácený aktln.cz)</label>
     <input type="url" id="url" placeholder="https://video.aktualne.cz/…">
     <div class="row" style="margin-top:9px"><button id="load">Načíst článek</button></div>
@@ -283,7 +283,9 @@
     <select id="magAlign" data-only="magazin"><option value="right">Doprava (jako ve vzoru)</option><option value="left">Doleva</option></select>
     <label for="magLogo" data-only="magazin">Logo Aktuálně vpravo nahoře (jen web)</label>
     <select id="magLogo" data-only="magazin"><option value="white">Bílé</option><option value="blue">Modré</option><option value="dark">Tmavé</option><option value="none">Bez loga</option></select>
-    <label class="check" data-modes="spotlight"><input type="checkbox" id="volby"> Spotlight Volby — žlutý štítek VOLBY pod logem</label>
+    <label for="spotTag" data-modes="spotlight">Doplněk loga Spotlight</label>
+    <select id="spotTag" data-modes="spotlight"><option value="none">Nic</option><option value="partneri">Spotlight+ s podporou partnerů</option><option value="volby">Volby – žlutý štítek</option></select>
+    <input type="checkbox" id="volby" hidden>
   </fieldset>
 
   <fieldset>
@@ -785,6 +787,24 @@ function drawWordmark(ctx,cx,baseline,size,weight,track){
   chars.forEach((c,i)=>{ ctx.fillText(c,x,baseline); x+=w[i]+track; });
   ctx.restore();
 }
+/* Spotlight+ s podporou partnerů: mátové „+“ vpravo nad koncem nápisu, pod ním řádek S PODPOROU PARTNERŮ
+   (podle předlohy z videa – proporce odvozené od výšky verzálek nápisu SPOTLIGHT) */
+const PLUS_COL="#86F2CF", PARTNER_TXT="S PODPOROU PARTNERŮ";
+function drawPartner(ctx,cx,baseline,size,track){
+  ctx.save(); ctx.font=`400 ${size}px ${COND}`;
+  const chars=[...BADGE], tot=chars.reduce((a,c)=>a+ctx.measureText(c).width,0)+track*(chars.length-1);
+  const right=cx+tot/2, cap=size*0.7;
+  // plus
+  const arm=cap*0.86, th=Math.max(2,cap*0.12), px=right+cap*0.32, py=baseline-cap-cap*0.30;
+  ctx.fillStyle=PLUS_COL;
+  ctx.fillRect(px-arm/2,py-th/2,arm,th); ctx.fillRect(px-th/2,py-arm/2,th,arm);
+  // podnápis
+  const sz=cap*0.33/0.7; ctx.font=`500 ${sz}px ${COND}`; ctx.fillStyle="#fff";
+  ctx.textAlign="right"; ctx.textBaseline="alphabetic";
+  const tr=sz*0.02; let x=right-cap*0.25; const cs=[...PARTNER_TXT].reverse();
+  cs.forEach(c=>{ ctx.textAlign="right"; ctx.fillText(c,x,baseline+cap*0.53); x-=ctx.measureText(c).width+tr; });
+  ctx.restore();
+}
 /* Spotlight Volby: původní barvy, pod logem žlutý štítek VOLBY. */
 const VOLBY_TXT="VOLBY", VOLBY_BG="#FFD21F", VOLBY_FG="#191A50";
 function drawVolbyPill(ctx,cx,top,h,size){
@@ -844,11 +864,13 @@ function renderYT(){
   EL(ctx,"yt","logo","Logo Spotlight",ctx=>{
   const g2=ctx.createLinearGradient(YT.ring.cx-YT.ring.r,YT.ring.cy-YT.ring.r,
                                     YT.ring.cx+YT.ring.r,YT.ring.cy+YT.ring.r);
-  g2.addColorStop(0,YT.ringA); g2.addColorStop(1,YT.ringB);
+  if(S.partner){ g2.addColorStop(0,"#6E9BFF"); g2.addColorStop(0.5,"#62A6F5"); g2.addColorStop(0.85,"#1FD0A6"); g2.addColorStop(1,"#00DC8C"); }   // Spotlight+: do zelena vpravo dole
+  else { g2.addColorStop(0,YT.ringA); g2.addColorStop(1,YT.ringB); }
   ctx.save(); ctx.strokeStyle=g2; ctx.lineWidth=YT.ring.thickness;
   ctx.beginPath(); ctx.arc(YT.ring.cx,YT.ring.cy,YT.ring.r-YT.ring.thickness/2,0,Math.PI*2); ctx.stroke(); ctx.restore();
   drawWordmark(ctx,YT.ring.cx,YT.badgeBaseline,YT.badgeSize,400,YT.badgeTrack);
   if(S.volby) drawVolbyPill(ctx,YT.ring.cx,YT.badgeBaseline+20,49,37);
+  if(S.partner) drawPartner(ctx,YT.ring.cx,YT.badgeBaseline,YT.badgeSize,YT.badgeTrack);
   });
 
   // titulek zdola nahoru, pod ním linka, jméno a funkce
@@ -1620,9 +1642,13 @@ function renderReel(){
   ctx.restore();
 
   EL(ctx,"reel","logo","Logo Spotlight",ctx=>{
-  ctx.save(); ctx.strokeStyle=L.ringColor; ctx.lineWidth=L.ring.thickness;
+  let rs=L.ringColor;
+  if(S.partner){ rs=ctx.createLinearGradient(L.ring.cx-L.ring.r,L.ring.cy-L.ring.r,L.ring.cx+L.ring.r,L.ring.cy+L.ring.r);
+    rs.addColorStop(0,"#6E9BFF"); rs.addColorStop(0.5,"#62A6F5"); rs.addColorStop(0.85,"#1FD0A6"); rs.addColorStop(1,"#00DC8C"); }
+  ctx.save(); ctx.strokeStyle=rs; ctx.lineWidth=L.ring.thickness;
   ctx.beginPath(); ctx.arc(L.ring.cx,L.ring.cy,L.ring.r-L.ring.thickness/2,0,Math.PI*2); ctx.stroke(); ctx.restore();
   drawWordmark(ctx,L.ring.cx,L.badgeBaseline,L.badgeSize,400,L.badgeTrack);
+  if(S.partner) drawPartner(ctx,L.ring.cx,L.badgeBaseline,L.badgeSize,L.badgeTrack);
   });
 
   // titulek na volné ploše mezi předělem a logem
@@ -2661,7 +2687,7 @@ const FILE={yt:f=>`spotlight_nahledovka_YouTube_${f}`,
             zr:f=>`aktualne_obalka_reels_${f}`, zw:f=>`aktualne_obalka_web_${f}`};
 function download(fmt){ cvs[fmt].toBlob(b=>{
   const a=document.createElement("a"); a.href=URL.createObjectURL(b);
-  a.download=FILE[fmt](slug())+(S.volby?"_volby":"")+".jpg"; a.click();
+  a.download=FILE[fmt](slug())+(S.volby?"_volby":S.partner?"_partneri":"")+".jpg"; a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),2000); },"image/jpeg",0.95); }
 $("dl").addEventListener("click",()=>download(S.fmt));
 /* Vodítko mřížky: Instagram v profilu ukazuje z reelsu (1080×1920) jen střed 4:5 = 1080×1350,
@@ -2745,7 +2771,7 @@ $("tagReset").addEventListener("click",()=>{ $("tagTable").value=DEFAULT_TAGS;
   try{ localStorage.removeItem(TAG_KEY); }catch(e){} refreshCaptions(); });
 
 
-$("volby").addEventListener("change",()=>{ S.volby=$("volby").checked; render(); });
+$("spotTag").addEventListener("change",()=>{ const v=$("spotTag").value; S.volby=v==="volby"; S.partner=v==="partneri"; $("volby").checked=S.volby; render(); });
 
 /* ---------- vstupy ---------- */
 
